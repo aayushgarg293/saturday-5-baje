@@ -40,6 +40,8 @@ export function frontReady(onClick: () => void) {
     localStorage.removeItem(LOADING);
   } catch {}
   if (!front) return;
+  // (the load went wrong on the way, after all: the shutter stays down with its message: render/memory.ts)
+  if (document.documentElement.classList.contains("load-failed")) return;
   front.addEventListener("click", (e) => {
     if ((e.target as HTMLElement).closest("a")) return; // (the chai link opens its own tab)
     onClick();

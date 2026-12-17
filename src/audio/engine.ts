@@ -46,7 +46,13 @@ export class AudioEngine {
       if (this.ctx instanceof AudioContext) void this.ctx.resume();
       return;
     }
+    // An iPhone plays a page's sound as "ambient" by default, which its silent switch mutes: most phones
+    // are on silent, so most players heard nothing. "playback" is how a game or a video plays (Safari, iOS
+    // 17 on; set before the sound starts). Other browsers don't have it and don't need it.
+    const session = (navigator as Navigator & { audioSession?: { type: string } }).audioSession;
+    if (!offline && session) session.type = "playback";
     const ctx = (this.ctx = offline ?? new AudioContext());
+    if (ctx instanceof AudioContext) wakeAfterInterruptions(ctx);
     // master: the buses → warmth → glue compression → volume → a limiter to be safe
     const mix = gain(ctx, 1);
     const warm = ctx.createBiquadFilter();
@@ -170,6 +176,22 @@ export class AudioEngine {
       l.setOrientation(fx, fy, fz, ux, uy, uz);
     }
   }
+}
+
+/**
+ * A phone call, the lock screen or switching apps stops a phone's sound ("suspended", or on an iPhone
+ * "interrupted"), and nothing started it again: the rest of the walk was silent. So it's started again when
+ * the page comes back, and, since an iPhone often allows that only from a touch, on the next touch or key.
+ */
+function wakeAfterInterruptions(ctx: AudioContext) {
+  const wake = () => {
+    if (ctx.state !== "running" && ctx.state !== "closed") void ctx.resume().catch(() => {});
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) wake();
+  });
+  // (on the window, before anything else hears it, so nothing in the game can stop it getting there)
+  for (const event of ["touchend", "pointerup", "keydown"]) addEventListener(event, wake, { capture: true, passive: true });
 }
 
 /** Move a panner (the new way where there is one, the old way in older Safari). */

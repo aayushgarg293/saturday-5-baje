@@ -83,8 +83,17 @@ function emptyOut(this: THREE.BufferAttribute) {
   this.array = this.array.slice(0, 0);
 }
 
-/** On a phone: if the graphics chip loses its copies, reload (the page let go of its own). */
+/**
+ * On a phone: if the graphics chip loses its copies, reload (the page let go of its own). Unless the game is
+ * still loading: then the shutter says the load didn't work, with its button to try again (index.html,
+ * html.load-failed). Reloading straight away there only loaded into the same trouble, again and again, and
+ * a reload clears the mark index.html would otherwise have caught it by.
+ */
 export function reloadIfChipForgets(canvas: HTMLCanvasElement) {
   if (quality.keepCopies) return;
-  canvas.addEventListener("webglcontextlost", () => location.reload());
+  canvas.addEventListener("webglcontextlost", () => {
+    const loading = !document.querySelector("#front.ready");
+    if (loading) document.documentElement.classList.add("load-failed");
+    else location.reload();
+  });
 }

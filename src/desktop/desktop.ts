@@ -14,6 +14,7 @@ import { type DesktopSounds, desktopSounds } from "./sounds";
 import { CSS, SCREEN } from "./styles";
 import { wallpaperImage } from "./wallpaper";
 import { WindowManager } from "./windows";
+import { onOpen } from "./onOpen";
 
 /**
  * The computer's desktop, when you've leaned in to use it: Windoze XP (a
@@ -245,7 +246,7 @@ export class Desktop {
         icon.classList.add("selected");
         this.menu.classList.remove("open");
       });
-      icon.addEventListener("dblclick", () => {
+      onOpen(icon, () => {
         this.sounds.play("click");
         app.open();
       });

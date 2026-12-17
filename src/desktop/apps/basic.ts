@@ -2,6 +2,7 @@ import { FOLDERS, type Folder, sizeLabel, type VFile } from "../files";
 import { photoUrl } from "../photos";
 import type { Kit } from "../kit";
 import type { WindowManager } from "../windows";
+import { onOpen } from "../onOpen";
 
 /**
  * The small, plain windows: My Computer, My Documents, the Recycle Bin, and
@@ -47,7 +48,7 @@ function listing(items: [string, string][]): HTMLElement {
 export function openMyComputer(kit: Kit) {
   const body = listing([[ICONS.computer, "Local Disk (C:)"], [ICONS.computer, "Local Disk (D:)"], [ICONS.disc, "DVD-RW Drive (E:)"], [ICONS.pendrive, "Removable Disk (F:)"], [ICONS.folder, "Shared Documents"]]);
   // his pen drive, plugged into the front of the PC
-  body.firstElementChild!.children[3].addEventListener("dblclick", () => openFolder(kit, "pendrive"));
+  onOpen(body.firstElementChild!.children[3], () => openFolder(kit, "pendrive"));
   kit.wm.open({ id: "computer", title: "My Computer", icon: ICONS.computer, x: 120, y: 60, w: 460, h: 300, content: body });
 }
 
@@ -61,8 +62,8 @@ export function openMyDocuments(kit: Kit) {
   const body = listing([[ICONS.folder, "My Music"], [ICONS.folder, "My Pictures"], [ICONS.folder, "New Folder (2)"], [ICONS.file, "resume_final_FINAL.doc"], [ICONS.file, "Copy of desktop.ini"]]);
   // the two real folders open
   const items = body.firstElementChild!.children;
-  items[0].addEventListener("dblclick", () => openFolder(kit, "music"));
-  items[1].addEventListener("dblclick", () => openFolder(kit, "pictures"));
+  onOpen(items[0], () => openFolder(kit, "music"));
+  onOpen(items[1], () => openFolder(kit, "pictures"));
   kit.wm.open({ id: "documents", title: "My Documents", icon: ICONS.documents, x: 160, y: 90, w: 460, h: 300, content: body });
 }
 
@@ -77,7 +78,7 @@ export function openFolder(kit: Kit, folder: Folder) {
     // photos open in the picture viewer
     const items = body.firstElementChild!.firstElementChild!.children;
     files.forEach((f, k) => {
-      if (f.kind === "jpg") items[k].addEventListener("dblclick", () => viewPhoto(kit, f));
+      if (f.kind === "jpg") onOpen(items[k], () => viewPhoto(kit, f));
     });
   };
   draw();

@@ -8,6 +8,7 @@ import { type Chat, ThreadRunner } from "../thread";
 import { ReplyBox } from "../typing";
 import type { XpWindow } from "../windows";
 import { ICONS, messageBox } from "./basic";
+import { onOpen } from "../onOpen";
 
 /**
  * Yaaho! Messenger (a look-alike): the friends list, and a chat window per
@@ -290,7 +291,7 @@ export class Yaaho implements Chat {
       row.innerHTML = `<div class="ym-face ${p.presence}"></div><div><div class="name"></div><div class="msg"></div></div>`;
       row.querySelector(".name")!.textContent = p.id;
       row.querySelector(".msg")!.textContent = p.message;
-      row.addEventListener("dblclick", () => {
+      onOpen(row, () => {
         this.sounds.play("click");
         this.openChat(p.id);
       });

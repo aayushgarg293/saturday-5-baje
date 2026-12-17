@@ -56,9 +56,18 @@
             addEventListener("pagehide", function () { try { localStorage.removeItem(LOADING); } catch (e) {} });
           }
         } catch (e) {}
-        var whileLoading = function () {
+        // Only the game's own errors count. Some apps' built-in browsers (Instagram's, on an iPhone) add
+        // scripts of their own to every page, and one of those failing isn't the game failing: counting it
+        // kept the game from opening at all. Ours come from the game's own files (assets/ when built, src/
+        // under the dev server); errors from anything else, or with no file named, are left alone.
+        var OURS = /\/(assets|src|node_modules|@vite|@fs)\//;
+        var ours = function (e) {
+          var where = e.filename || (e.reason && e.reason.stack) || "";
+          return where.indexOf(location.origin) >= 0 && OURS.test(where);
+        };
+        var whileLoading = function (e) {
           var front = document.getElementById("front");
-          if (front && !front.classList.contains("ready")) failed();
+          if (front && !front.classList.contains("ready") && ours(e)) failed();
         };
         addEventListener("error", whileLoading);
         addEventListener("unhandledrejection", whileLoading);
@@ -71,6 +80,8 @@
     </script>
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #e9dcc3; }
+      /* (an iPhone held sideways enlarges the text in wide blocks by itself, which can break the cafe computer) */
+      html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
       /* sizes in the page say cqw/cqh (a share of the game's width/height), not vw/vh: on a phone held upright
          the page is turned, and vw/vh would measure the wrong way */
       body { container-type: size; }

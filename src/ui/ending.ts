@@ -49,7 +49,7 @@ export function playEnding(brought: string[] = []) {
 
   const veil = document.createElement("div");
   veil.className = "ending";
-  veil.innerHTML = `<h1></h1><p class="line"></p><p class="brought"></p><div class="credits"></div><p class="again">click to walk it again</p><div class="asks"><button class="share">&#128228; apne batch walon ko bhejo</button><div class="chai"><a class="upi" href="${CHAI.upi}" target="_blank" rel="noopener"><span class="sign">&#9749; achha laga? ek cutting chai pila do</span><span class="small">India se ho? UPI se chai pilao</span></a><a class="card" href="${CHAI.card}" target="_blank" rel="noopener"><span>abroad? Buy Me a Coffee</span><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" loading="lazy" /></a></div></div>`;
+  veil.innerHTML = `<h1></h1><p class="line"></p><p class="brought"></p><div class="credits"></div><p class="again"><span class="for-mouse">click</span><span class="for-touch">tap</span> to walk it again</p><div class="asks"><button class="share">&#128228; apne batch walon ko bhejo</button><div class="chai"><a class="upi" href="${CHAI.upi}" target="_blank" rel="noopener"><span class="sign">&#9749; achha laga? ek cutting chai pila do</span><span class="small">India se ho? UPI se chai pilao</span></a><a class="card" href="${CHAI.card}" target="_blank" rel="noopener"><span>abroad? Buy Me a Coffee</span><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" loading="lazy" /></a></div></div>`;
   veil.querySelector("h1")!.textContent = TITLE;
   veil.querySelector(".line")!.textContent = LINE;
   // (nothing brought: no line at all)
@@ -82,19 +82,24 @@ export function playEnding(brought: string[] = []) {
 }
 
 const CSS = /* css */ `
+/* (sizes follow the screen's height too, cqh: on a phone held sideways, about 340 px tall, the whole card
+   has to fit. If a screen is shorter still, it scrolls: its top and bottom margins are "auto" rather than
+   centring it, because a centred column taller than the screen is cut off at both ends, out of reach) */
 .ending { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 18px; background: #0b0a10; opacity: 0; transition: opacity ${FADE}s ease-in;
+  gap: clamp(6px, 2.4cqh, 18px); padding: 10px 16px; box-sizing: border-box; overflow-y: auto; touch-action: pan-y;
+  background: #0b0a10; opacity: 0; transition: opacity ${FADE}s ease-in;
   color: #f1e6d2; font-family: Georgia, "Times New Roman", serif; text-align: center; cursor: default; }
 .ending.dark { opacity: 1; }
-.ending > * { opacity: 0; transition: opacity 2.5s; margin: 0; }
+.ending > * { opacity: 0; transition: opacity 2.5s; margin: 0; flex: none; }
 .ending > .shown { opacity: 1; }
-.ending h1 { font-size: clamp(34px, 6cqw, 64px); font-weight: normal; font-style: italic; letter-spacing: 0.02em; }
+.ending h1 { margin-top: auto; font-size: clamp(30px, min(6cqw, 10cqh), 64px); font-weight: normal; font-style: italic; letter-spacing: 0.02em; }
 .ending .line { font-size: clamp(16px, 2.2cqw, 22px); color: #d9c8a8; }
 .ending .brought { font: italic clamp(13px, 1.6cqw, 16px) Georgia, serif; color: #a8977a; min-height: 1em; }
-.ending .credits { margin-top: 40px; font: 13px/2 "Helvetica Neue", Arial, sans-serif; color: #8f8578; }
-.ending .asks { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px; margin-top: 14px; }
+.ending .credits { margin-top: clamp(6px, 4.5cqh, 40px); font: 13px/1.9 "Helvetica Neue", Arial, sans-serif; color: #8f8578; }
+.ending .asks { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 14px;
+  margin-top: clamp(4px, 1.6cqh, 14px); margin-bottom: auto; }
 .ending .share { padding: 8px 16px; border-radius: 6px; border: 1.5px solid #d9c8a8; background: transparent; color: #f1e6d2;
   font: 600 15px "Helvetica Neue", Arial, sans-serif; cursor: pointer; }
 .ending .share:hover { background: rgba(241, 230, 210, 0.12); }
-.ending .again { margin-top: 30px; font: 12px "Helvetica Neue", Arial, sans-serif; color: #6f675d; }
+.ending .again { margin-top: clamp(4px, 3.5cqh, 30px); font: 12px "Helvetica Neue", Arial, sans-serif; color: #6f675d; }
 `;

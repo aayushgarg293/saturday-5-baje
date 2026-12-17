@@ -1,6 +1,7 @@
 import { fileIcon, ICONS } from "./apps/basic";
 import { FOLDERS, type Folder, sizeLabel, type VFile } from "./files";
 import type { Kit } from "./kit";
+import { onOpen } from "./onOpen";
 
 /**
  * The XP "Open" box: pick a file to send or attach. The folders down the
@@ -60,7 +61,7 @@ export function openBox(kit: Kit, o: { title: string; folder: Folder; onPick: (f
         chosen = file;
         draw();
       });
-      row.addEventListener("dblclick", () => {
+      onOpen(row, () => {
         chosen = file;
         pick();
       });

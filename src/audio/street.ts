@@ -227,8 +227,8 @@ function rustle(ctx: Ctx, out: AudioNode, t0: number) {
     const src = noiseSource(ctx), level = gain(ctx, 0);
     src.connect(filter(ctx, "bandpass", rand(2800, 6500), 1.2)).connect(level).connect(out);
     const end = envelope(level.gain, t, rand(0.18, 0.4), 0.004, 0.012, rand(0.03, 0.07));
+    src.start(t); // (started before its stop is set: the other way round is an error, and nothing played)
     stopAt(end, src);
-    src.start(t);
     t += rand(0.03, 0.075);
   }
 }
