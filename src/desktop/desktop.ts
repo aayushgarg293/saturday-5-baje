@@ -229,6 +229,10 @@ export class Desktop {
     this.glass.style.width = `${SCREEN.w * this.scale}px`;
     this.glass.style.height = `${SCREEN.h * this.scale}px`;
     this.screen.style.transform = `scale(${this.scale})`;
+    // (on a phone held upright the strip beside the screen is narrow: "← wapas" lay over the desktop's icons,
+    // so there it's just the arrow, in a round button)
+    const side = (width - SCREEN.w * this.scale) / 2;
+    this.overlay.querySelector(".xp-back")?.classList.toggle("small", side < 120);
   }
 
   private drawIcons() {

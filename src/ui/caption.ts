@@ -12,6 +12,7 @@ let hideAt = 0;
 function element(): HTMLDivElement {
   if (box) return box;
   box = document.createElement("div");
+  box.id = "caption"; // (hidden while paused: index.html)
   Object.assign(box.style, {
     position: "fixed",
     left: "50%",

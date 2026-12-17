@@ -8,8 +8,9 @@ import type { Input } from "../core/input";
  *   left thumb    a joystick, wherever you put your thumb down on the left
  *                 part of the screen: push to walk; pull your thumb well
  *                 past its ring to walk fast
- *   right thumb   drag anywhere else to look around; a quick tap there is a
- *                 click (lean in to the computer, swing the bat, eat)
+ *   right thumb   drag anywhere else to look around
+ *   a quick tap   anywhere is a click (lean in to the computer, swing the
+ *                 bat, eat)
  *   top left      pause, Mummy's chit, sound on/off
  *   paused        a look-speed slider (thumbs differ), remembered
  *
@@ -154,7 +155,9 @@ export function buildTouchControls(input: Input, onTap: () => void): TouchContro
         input.stick.x = input.stick.y = 0;
         input.stick.fast = false;
         stick.hidden = true;
-      } else if (h.moved < TAP_MOVE && performance.now() - h.at < TAP_TIME) onTap();
+      }
+      // a quick tap, on either side, is a tap (in the gali, a tap on the left swung nothing)
+      if (h.moved < TAP_MOVE && performance.now() - h.at < TAP_TIME) onTap();
     }
   };
   layer.addEventListener("touchend", lift, { passive: false });

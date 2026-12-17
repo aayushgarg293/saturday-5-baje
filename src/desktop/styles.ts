@@ -28,6 +28,9 @@ export const CSS = /* css */ `
   border-radius: 6px; background: rgba(20, 16, 12, 0.7); color: #fbf6ea; font: 13px "Helvetica Neue", Arial, sans-serif;
   pointer-events: none; animation: xp-note-out 1s 6s forwards; }
 @keyframes xp-note-out { to { opacity: 0; } }
+.xp-back.small { width: 44px; height: 44px; padding: 0; overflow: hidden; text-indent: -0.05em; line-height: 44px; text-align: center;
+  font-size: 0; }
+.xp-back.small::before { content: "←"; font-size: 20px; }
 /* the monitor's plastic round the glass */
 .xp-bezel { position: relative; padding: 1.2cqh; border-radius: 1.2cqh; background: linear-gradient(#ddd4bc, #c2b99f);
   box-shadow: inset 0 0 0 2px #b4ab92, 0 0 60px rgba(0,0,0,0.35); }
