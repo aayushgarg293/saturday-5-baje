@@ -25,7 +25,7 @@ const GAP = 3;
 
 // --- turning the songs into timed events ----------------------------------------------------------
 
-type Event = { at: number; play: (band: Instruments, t: number) => void };
+export type Event = { at: number; play: (band: Instruments, t: number) => void };
 
 const NOTE_INDEX: Record<string, number> = { C: 0, "C#": 1, D: 2, "D#": 3, Eb: 3, E: 4, F: 5, "F#": 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11 };
 
@@ -54,8 +54,8 @@ function parseTune(tune: string): Note[] {
   return notes;
 }
 
-/** One song as a list of events (seconds from its start), and its length. */
-function compose(song: Song): { events: Event[]; length: number } {
+/** One song as a list of events (seconds from its start), and its length. (Also played by the cafe PC's music player: audio/songPlayer.ts.) */
+export function compose(song: Song): { events: Event[]; length: number } {
   const beat = 60 / song.bpm, bar = 4 * beat;
   const events: Event[] = [];
   let bar0 = 0;

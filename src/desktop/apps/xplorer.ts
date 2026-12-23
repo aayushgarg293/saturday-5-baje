@@ -1,4 +1,6 @@
 import { addStyles } from "../css";
+import { cards } from "../sites/cards";
+import { results } from "../sites/results";
 import type { Kit } from "../kit";
 import { metoob } from "../sites/metoob";
 import { portal } from "../sites/portal";
@@ -39,6 +41,8 @@ const SITES: Record<string, Site> = {
   "mail.rediffit.com": rediffit,
   "www.yorkut.com": yorkut,
   "www.metoob.com": metoob,
+  "www.shubhcards.com": cards,
+  "www.rajboardresults.com": results,
 };
 
 /** The page it opens on: the cafe owner set the portal as the home page. */
@@ -51,6 +55,21 @@ const LINKS: [string, string][] = [
   ["Rediffit Mail", "mail.rediffit.com"],
   ["Yorkut", "www.yorkut.com"],
   ["MeToob", "www.metoob.com"],
+  ["ShubhCards", "www.shubhcards.com"],
+];
+
+/**
+ * What the customers before you typed into the address bar (the little arrow at its end drops the list
+ * down, as it did on every shared PC). Some still open; some never did.
+ */
+const TYPED_BEFORE = [
+  "www.rajboardresults.com",
+  "www.shubhcards.com/card/sorry",
+  "www.yorkut.com",
+  "www.songzpk.com/album/dhoom-dhaam-2",
+  "how to hack yorkut password",
+  "www.metoob.com/watch/2",
+  "www.sarkari-naukri-form.com/apply",
 ];
 
 /** Seconds a page takes to arrive, roughly (dial-up). */
@@ -102,7 +121,7 @@ export class Xplorer {
     const path = slash < 0 ? "" : url.slice(slash + 1);
     const nav: Nav = { go: (u) => this.go(u), kit: this.kit };
     this.page = SITES[host]?.(path, nav) ?? cannotDisplay();
-    this.address.textContent = `http://${url}`;
+    this.address.textContent = url.includes(" ") ? url : `http://${url}`; // (a search typed into the address bar isn't an address)
     this.view.innerHTML = "";
     this.view.append(this.page.body);
     this.view.scrollTop = 0;
@@ -138,7 +157,8 @@ export class Xplorer {
       <div class="ie-menu">File &nbsp; Edit &nbsp; View &nbsp; Favorites &nbsp; Tools &nbsp; Help</div>
       <div class="ie-tools"><span class="ie-btn back">◀ Back</span><span class="ie-btn off">▶</span><span class="ie-btn stop">✕</span>
         <span class="ie-btn home">⌂ Home</span><span class="ie-btn off">☆ Favorites</span></div>
-      <div class="ie-address">Address <span class="ie-url"></span><span class="ie-go">→ Go</span></div>
+      <div class="ie-address">Address <span class="ie-box"><span class="ie-url"></span><span class="ie-drop" title="Addresses typed before">▾</span></span><span class="ie-go">→ Go</span>
+        <div class="ie-typed" hidden></div></div>
       <div class="ie-links">Links</div>
       <div class="ie-view"></div>
       <div class="ie-status"><span class="text"></span><span class="zone">Internet</span></div>`;
@@ -150,6 +170,19 @@ export class Xplorer {
     r.querySelector(".stop")!.addEventListener("click", () => {
       if (this.loading >= 0) this.update(this.loadTime); // (stop: show what's there)
     });
+    // the addresses typed before, under the address bar
+    const typed = r.querySelector<HTMLDivElement>(".ie-typed")!;
+    r.querySelector(".ie-drop")!.addEventListener("click", (e) => {
+      e.stopPropagation();
+      typed.hidden = !typed.hidden;
+    });
+    r.addEventListener("click", () => (typed.hidden = true));
+    for (const url of TYPED_BEFORE) {
+      const row = document.createElement("div");
+      row.textContent = url.includes(" ") ? url : `http://${url}`;
+      row.addEventListener("click", () => this.go(url));
+      typed.append(row);
+    }
     const links = r.querySelector(".ie-links")!;
     for (const [name, url] of LINKS) {
       const a = document.createElement("span");
@@ -182,10 +215,18 @@ const CSS = /* css */ `
 .ie-btn:hover { background: #fff; box-shadow: inset 0 0 0 1px #aab; }
 .ie-btn.off { color: #aaa; }
 .ie-btn.back { color: #1d6b1d; font-weight: bold; }
-.ie-address { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 6px; color: #555; border-bottom: 1px solid #d0cbb8; }
-.ie-url { flex: 1; padding: 2px 5px; color: #000; background: #fff; border: 1px solid #7f9db9; white-space: nowrap; overflow: hidden; }
+.ie-address { position: relative; flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 6px; color: #555; border-bottom: 1px solid #d0cbb8; }
+.ie-box { flex: 1; min-width: 0; display: flex; background: #fff; border: 1px solid #7f9db9; }
+.ie-url { flex: 1; padding: 2px 5px; color: #000; white-space: nowrap; overflow: hidden; }
+.ie-drop { width: 16px; flex: none; text-align: center; color: #1a3f8f; background: linear-gradient(#dbe6fb, #b4c8f0); border-left: 1px solid #7f9db9; }
+.ie-drop:hover { background: #fff; }
+.ie-typed { position: absolute; left: 52px; right: 52px; top: 100%; z-index: 5; margin-top: -3px; color: #000; background: #fff; border: 1px solid #7f9db9;
+  box-shadow: 2px 3px 6px rgba(0, 0, 0, 0.3); }
+.ie-typed[hidden] { display: none; }
+.ie-typed div { padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ie-typed div:hover { color: #fff; background: #316ac5; }
 .ie-go { color: #1d6b1d; }
-.ie-links { flex: none; display: flex; gap: 12px; padding: 3px 6px; color: #555; border-bottom: 1px solid #b8b39e; }
+.ie-links { flex: none; display: flex; gap: 11px; padding: 3px 6px; color: #555; border-bottom: 1px solid #b8b39e; }
 .ie-link { color: #000; }
 .ie-link::before { content: "e "; color: #1a5fb4; font: bold italic 11px Georgia, serif; }
 .ie-link:hover { text-decoration: underline; }

@@ -1,4 +1,5 @@
 import type { Files } from "./files";
+import type { SongPlayer } from "../audio/songPlayer";
 import type { DesktopSounds } from "./sounds";
 import type { WindowManager } from "./windows";
 
@@ -9,6 +10,8 @@ import type { WindowManager } from "./windows";
 export type Kit = {
   wm: WindowManager;
   sounds: DesktopSounds;
+  /** The PC's speakers playing a song (the music player: apps/jhankaar.ts). */
+  music: SongPlayer;
   files: Files;
   tasks: Tasks;
   /** A little balloon above the tray for a few seconds ("rohan_rockstar is now online"). */

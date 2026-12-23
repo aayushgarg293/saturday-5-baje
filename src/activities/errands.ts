@@ -13,6 +13,7 @@ import { parkOrigin } from "../world/places/park";
 import { TYPIST_TABLES } from "../world/places/court";
 import type { Street } from "../world/street";
 import { BUS_STAND, COURT, COURT_ROAD, inBusStand } from "../world/town";
+import { PARCHIS, showParchi } from "../ui/parchi";
 import { buildHandOver } from "./handOver";
 
 /**
@@ -203,7 +204,10 @@ export function buildErrands(street: Street, playerPos: THREE.Vector3): Errands 
         say(who, line, seconds);
         if (gives) {
           const { errand } = current.stop;
-          handOver.give(errand, givers.get(errand)!, player, () => errands.markDone(errand));
+          handOver.give(errand, givers.get(errand)!, player, () => {
+            errands.markDone(errand);
+            if (errand !== "cafe") showParchi(PARCHIS[errand]); // (their slip of paper, with it: ui/parchi.ts)
+          });
         }
         current.wait = seconds + 0.25;
         return;

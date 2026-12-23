@@ -1,5 +1,6 @@
 import { messageBox } from "../apps/basic";
 import type { Nav, Page } from "../apps/xplorer";
+import { coverUrl } from "../covers";
 import { addStyles } from "../css";
 import { download } from "../download";
 import type { VFile } from "../files";
@@ -75,7 +76,8 @@ function home(nav: Nav): Page {
   ALBUMS.forEach((name, k) => {
     const a = document.createElement("div");
     a.className = "sz-album";
-    a.innerHTML = `<div class="poster p${k % 4}"></div><u></u>${k < 2 ? ' <span class="new">NEW!!</span>' : ""}`;
+    a.innerHTML = `<img class="poster"><br><u></u>${k < 2 ? ' <span class="new">NEW!!</span>' : ""}`;
+    a.querySelector("img")!.src = coverUrl(name); // (painted: covers.ts)
     a.querySelector("u")!.textContent = name;
     a.addEventListener("click", () => nav.go(`${SITE}/album/${slug(name)}`));
     grid.append(a);
@@ -107,10 +109,11 @@ function results(nav: Nav): Page {
 
 function album(nav: Nav): Page {
   const main = document.createElement("div");
-  main.innerHTML = `<div class="sz-film"><div class="poster p0 big"></div><div>
+  main.innerHTML = `<div class="sz-film"><img class="poster big"><div>
       <b>Film:</b> Jab We Mate (2007)<br><b>Quality:</b> 128 Kbps<br><b>Uploaded by:</b> DJ_Sunny_786<br>
       <span class="new">NEW!!</span></div></div><table class="sz-tracks"></table>
       <p class="small">Right click → "Save Target As" if the download does not start.</p>`;
+  main.querySelector("img")!.src = coverUrl("Jab We Mate");
   const table = main.querySelector("table")!;
   for (const [name, size] of TRACKS) {
     const file: VFile = { name: `${name}.mp3`, folder: "music", size, kind: "mp3", tag: "jabWeMate" };
@@ -150,12 +153,8 @@ const CSS = /* css */ `
 .sz-album { text-align: center; }
 .sz-album u, .sz-tracks u, .sz-result { color: #66ccff; }
 .sz-album:hover u, .sz-tracks u:hover, .sz-result:hover { color: #fff; }
-.poster { height: 70px; margin-bottom: 4px; border: 2px solid #fff; }
-.poster.big { width: 80px; height: 110px; flex: none; }
-.p0 { background: linear-gradient(160deg, #f7c6d0 30%, #d94f70 30% 60%, #6b2140 60%); }
-.p1 { background: linear-gradient(20deg, #111 40%, #d10000 40% 55%, #333 55%); }
-.p2 { background: linear-gradient(90deg, #2b2b2b, #7a5cff 50%, #2b2b2b); }
-.p3 { background: linear-gradient(200deg, #ffd23f 35%, #3aa655 35% 70%, #1d5e30 70%); }
+.poster { width: 74px; height: 100px; margin-bottom: 4px; border: 2px solid #fff; object-fit: cover; }
+.poster.big { width: 96px; height: 130px; flex: none; }
 .new { color: #ff3333; font-weight: bold; animation: sz-blink 0.8s steps(1) infinite; }
 @keyframes sz-blink { 50% { opacity: 0; } }
 .sz-film { display: flex; gap: 12px; margin-bottom: 10px; line-height: 1.7; }

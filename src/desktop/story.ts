@@ -16,6 +16,10 @@ import type { Thread } from "./thread";
  *   { buzz: true }            BUZZ! (the window shakes)
  *   { mark: "rohanBrb" }      note a moment, so another conversation can wait
  *                             for it (a `waitFor`, or a thread's `start.when`)
+ *   { if: "toldRohan", then: [...], else: [...] }
+ *                             remembering: `then` plays only if that mark was
+ *                             reached (or that task done). A reply leaves a
+ *                             mark by putting one in its own `then`.
  *   { waitFor: "songSent", … } wait until you've done a task (Priya has the
  *                             song), with nudges meanwhile, then `done` plays;
  *                             or after `giveUpAfter` seconds, `notDone`
@@ -34,32 +38,37 @@ import type { Thread } from "./thread";
  */
 
 /** Your Yaaho! ID. */
-export const YOU = { id: "cricket_king_07", status: "Available" };
+export const YOU = { id: "cricket_king_07", status: "Available", picture: "team" };
+
+/** The status messages you can pick (click your status at the top of the friends list). */
+export const STATUSES = ["Available", "Busy", "cafe me hu, 1 ghanta bas", "India jeetega!!", "~ rail gaadi dil waali ~", "BRB"];
 
 export type Presence = "online" | "idle" | "offline";
 export type Buddy = {
   id: string;
   presence: Presence;
   message: string;
+  /** Their display picture (a painter in photos.ts); none: Yaaho!'s grey nobody. */
+  picture?: string;
   /** Not on your friends list: someone who messages you out of nowhere (shown under "Others" once they have). */
   stranger?: boolean;
 };
 
 /** The friends list, in order. */
 export const BUDDIES: Buddy[] = [
-  { id: "priya_cute_angel", presence: "online", message: "exams khatam!!! :D" },
-  { id: "sunny_4_six", presence: "online", message: "India jeetega!!" },
-  { id: "vicky_the_rocker", presence: "idle", message: "Rodies audition next month!!" },
-  { id: "rohan_rockstar", presence: "offline", message: "PUNE :)" },
-  { id: "neha_sweetu", presence: "offline", message: "~*~ smile always ~*~" },
-  { id: "ankit_bhaiya", presence: "offline", message: "Prison Brake S3 anyone??" },
+  { id: "priya_cute_angel", presence: "online", message: "exams khatam!!! :D", picture: "flowers" },
+  { id: "sunny_4_six", presence: "online", message: "India jeetega!!", picture: "stadium" },
+  { id: "vicky_the_rocker", presence: "idle", message: "Rodies audition next month!!", picture: "blurry" },
+  { id: "rohan_rockstar", presence: "offline", message: "PUNE :)", picture: "pune" },
+  { id: "neha_sweetu", presence: "offline", message: "~*~ smile always ~*~", picture: "diwali" },
+  { id: "ankit_bhaiya", presence: "offline", message: "Prison Brake S3 anyone??", picture: "farewell" },
   { id: "lonely_raj_143", presence: "online", message: "", stranger: true },
 ];
 
 /** Priya from tuition: they've never really talked. She's online "till 6". */
 const priya: Thread = {
   buddy: "priya_cute_angel",
-  start: { after: 20 }, // seconds after you're on the desktop
+  start: { after: 6 }, // seconds after Yaaho! has signed in (she's been waiting to see you come online)
   steps: [
     { time: "4:48" },
     { they: "hiii" },
@@ -88,7 +97,7 @@ const priya: Thread = {
     { they: "tumne Jab We Mate dekhi?" },
     { you: [
       { say: "haan!! 2 baar", then: [{ they: "me 3 baar :D" }] },
-      { say: "nahi abhi tak", then: [{ they: "dekhna!! bahut acchi hai" }] },
+      { say: "nahi abhi tak", then: [{ they: "dekhna!! bahut acchi hai" }, { mark: "notSeenFilm" }] },
       { say: "haan, train wala scene best hai", then: [{ they: "haan!!! same" }] },
     ] },
     { time: "5:05" },
@@ -111,10 +120,18 @@ const priya: Thread = {
     { they: "songzpk pe sab milta hai" },
     { mark: "songAsked" }, // (the sticky note beside the screen: stickyNote.ts)
     { waitFor: "songSent", nudges: ["??", "mila?", "hello"], giveUpAfter: 300,
-      done: [{ they: "mil gaya!!! thanks :D" }, { they: "repeat pe sun rahi hu" }],
+      done: [
+        { they: "mil gaya!!! thanks :D" },
+        { they: "repeat pe sun rahi hu" },
+        // (she remembers you haven't seen it)
+        { if: "notSeenFilm", then: [{ they: "ab film bhi dekh lena, gaana sunke mann karega :P" }] },
+        // (her scrap is on Yorkut from now: sites/yorkut.ts)
+        { they: "yorkut pe scrap bhi kiya hai tumhe, dekhna :P" },
+      ],
       notDone: [{ they: "koi nahi, tuition me pen drive me de dena :)" }] },
     { mark: "songMoment" }, // (Rohan comes online soon after this)
     { wait: 6 },
+    // what she nearly says here, she says at 6, just before she goes ("acha wo jo bolna tha", below)
     { they: "acha sunn" },
     { hesitate: 5 },
     { they: "kuch nahi :P" },
@@ -135,10 +152,28 @@ const priya: Thread = {
       { say: "didi dekhti hai, to thoda sa", then: [{ they: "lol" }] },
       { say: "nahi, cricket dekhta hu", then: [{ they: "boring :P" }] },
     ] },
+    // (she's noticed too: Rohan asked the same about her a minute ago)
+    { wait: 3 },
+    { they: "waise kis se baat kar rahe ho? reply late aa raha hai :P" },
+    { you: [
+      { say: "rohan. pune chala gaya, mera best friend", then: [{ they: "ohh wo cricket wala rohan?" }, { they: "tuition me sab usko miss karte hai" }] },
+      { say: "ek dost hai, pune se", then: [{ they: "acha :)" }] },
+      { say: "kisi se nahi :P", then: [{ they: "haan haan :P" }] },
+    ] },
     { waitFor: "rohanBack", giveUpAfter: 120 },
-    { wait: 10 },
+    { wait: 8 },
     { time: "6:00" },
     { they: "arre 6 baj gaye" },
+    // what she nearly said earlier ("acha sunn… kuch nahi :P")
+    { they: "acha wo jo bolna tha..." },
+    { hesitate: 4 },
+    { they: "next saturday bhi aana. 5 baje. me online rahungi :)" },
+    { you: [
+      { say: "pakka :)", then: [{ they: ":)" }] },
+      { say: "5 baje. pakka", then: [{ they: "late mat hona :P" }] },
+      { say: "dekhta hu :P", then: [{ they: "dekhta hu nahi, aana :P" }] },
+    ] },
+    { mark: "priyaAsked" },
     { they: "gtg... see u in tuition :)" },
     { you: [
       { say: "bye :)" },
@@ -194,7 +229,7 @@ const rohan: Thread = {
     { they: "yorkut pe pune ki photos daali hai, dekhi?" },
     { you: [
       { say: "haan dekhi", then: [{ they: "school wali mast hai na" }] },
-      { say: "abhi dekhta hu" },
+      { say: "abhi dekhta hu", then: [{ they: "album me hai, meri profile pe" }] },
       { say: "wo sab kaun hai photo me?", then: [{ they: "school ke log" }] },
     ] },
     { time: "5:35" },
@@ -223,14 +258,14 @@ const rohan: Thread = {
     { they: "reply late de raha hai" },
     { you: [
       { say: "kisi ke saath nahi yaar", then: [{ they: "haan haan :P" }] },
-      { say: "tuition wali ek ladki...", then: [{ they: "oyeeee!!! :P :P" }, { they: "naam bata" }] },
+      { say: "tuition wali ek ladki...", then: [{ they: "oyeeee!!! :P :P" }, { they: "naam bata" }, { mark: "toldRohan" }] },
       { say: "tu nahi jaanta usko", then: [{ they: "matlab koi hai!!! :P" }] },
     ] },
     { wait: 3 },
     { they: "brb, papa ko computer chahiye 5 min" },
     { status: "idle" },
-    { mark: "rohanBrb" }, // (Priya's turn meanwhile)
-    { wait: 45 },
+    { mark: "rohanBrb" }, // (Priya's turn meanwhile: she has two things to say, so not long after them)
+    { wait: 38 },
     { status: "online" },
     { buzz: true },
     { they: "aa gaya" },
@@ -257,6 +292,8 @@ const rohan: Thread = {
       { say: "pakka. 5 baje. late mat hona", then: [{ they: "tu bhi :P" }] },
       { say: "haan bhai pakka" },
     ] },
+    // (he remembers what you let slip about who you were chatting with)
+    { if: "toldRohan", then: [{ they: "aur next saturday us tuition wali ka naam bhi batana padega :P" }] },
     { they: "bye :)" },
     { status: "offline" },
   ],
@@ -281,7 +318,8 @@ const sunny: Thread = {
  */
 const stranger: Thread = {
   buddy: "lonely_raj_143",
-  start: { after: 240 },
+  // while the song crawls down (download.ts marks "downloadStarted"): something to do meanwhile
+  start: { when: "downloadStarted", after: 5 },
   steps: [
     { they: "hi" },
     { wait: 2 },
@@ -310,6 +348,30 @@ const stranger: Thread = {
 
 export const THREADS: Thread[] = [priya, rohan, sunny, stranger];
 
+/**
+ * You BUZZ them (the button in a chat): what each says back, the first time and the second; after that
+ * they let it go. "BUZZ" buzzes you back.
+ */
+export const BUZZED: Record<string, string[]> = {
+  priya_cute_angel: ["aaah!! dara diya :P", "bas bas, sun rahi hu :P"],
+  rohan_rockstar: ["BUZZ", "abe ruk ja!! :P"],
+  sunny_4_six: ["match dekhne de yaar!!"],
+  lonely_raj_143: ["?"],
+};
+
+/** The emoticons on offer in a chat. */
+export const EMOTICONS = [":)", ":P", ":D", ":(", ";)", ":O", "<3", "\\m/"];
+
+/**
+ * You send an emoticon by itself: what they say back, once for each ("*": any other, once). Someone not
+ * listed says nothing.
+ */
+export const EMOTED: Record<string, Record<string, string>> = {
+  priya_cute_angel: { "<3": "ye kya tha?? :P", "*": ":)" },
+  rohan_rockstar: { "<3": "abe mujhe kyu bhej raha hai, usko bhej :P", "\\m/": "\\m/ rock on", "*": "lol" },
+  sunny_4_six: { "*": "hmm" },
+};
+
 /** Quick reactions to things you do (not part of a conversation): who says what. */
 export const REACTIONS: Record<string, { buddy: string; says: string }> = {
   "wrongFile:priya_cute_angel": { buddy: "priya_cute_angel", says: "ye kaunsa gaana hai?? :P" },
@@ -321,6 +383,15 @@ export const REACTIONS: Record<string, { buddy: string; says: string }> = {
   "scrap:rohan": { buddy: "rohan_rockstar", says: "scrap kyu bhej raha hai, yahin baat kar na :P" },
   "scrap:vicky": { buddy: "vicky_the_rocker", says: "thanks bro \\m/" },
   "post:dmgy": { buddy: "priya_cute_angel", says: "tum bhi DMGY community me ho?? :P maine dekha" },
+  // an e-greeting from ShubhCards (sites/cards.ts)
+  "card:priya": { buddy: "priya_cute_angel", says: "e-card?!! :D kitna cute hai... thanks!!" },
+  "card:rohan": { buddy: "rohan_rockstar", says: "abe card?? lol. accha laga waise :)" },
+  // the photo mailed with the cafe PC's worm still on the pen drive (virus.ts)
+  virusMailed: { buddy: "rohan_rockstar", says: "abe tere mail ke saath virus bhi aaya lol. cafe ka pc?" },
+  // your status message, changed while she's talking to you (the friends list: apps/yaaho.ts)
+  statusChanged: { buddy: "priya_cute_angel", says: "status change kiya? :P dekh liya maine" },
+  // Rohan's Pune album on Yorkut, looked at while he's online
+  sawAlbum: { buddy: "rohan_rockstar", says: "album dekha?? school wali photo mast hai na :P" },
   // the match on Rediffit (cricket.ts): Sunny's watching it too
   cricketSix: { buddy: "sunny_4_six", says: "SIXERRR!!!! dekha?? rediffit pe score dekh" },
   cricketWicket: { buddy: "sunny_4_six", says: "OUT!!! ab to gaye :(" },

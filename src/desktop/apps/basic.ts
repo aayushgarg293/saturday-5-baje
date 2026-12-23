@@ -3,6 +3,8 @@ import { photoUrl } from "../photos";
 import type { Kit } from "../kit";
 import type { WindowManager } from "../windows";
 import { onOpen } from "../onOpen";
+import { openPlayer } from "./jhankaar";
+import { penDriveInfected, warnOfWorm, whenCleaned } from "../virus";
 
 /**
  * The small, plain windows: My Computer, My Documents, the Recycle Bin, and
@@ -74,15 +76,20 @@ export function openFolder(kit: Kit, folder: Folder) {
   const draw = () => {
     body.innerHTML = "";
     const files = kit.files.list(folder);
-    body.append(listing(files.map((f) => [fileIcon(f), `${f.name}<br><small style="color:#888">${sizeLabel(f.size)}</small>`])));
-    // photos open in the picture viewer
-    const items = body.firstElementChild!.firstElementChild!.children;
-    files.forEach((f, k) => {
-      if (f.kind === "jpg") onOpen(items[k], () => viewPhoto(kit, f));
-    });
+    const items: [string, string][] = files.map((f) => [fileIcon(f), `${f.name}<br><small style="color:#888">${sizeLabel(f.size)}</small>`]);
+    // (on the pen drive, until it's cleaned: the worm this PC put there, looking like a folder: virus.ts)
+    if (folder === "pendrive" && penDriveInfected()) items.push([ICONS.folder, `New Folder.exe<br><small style="color:#888">287 KB</small>`]);
+    body.append(listing(items));
+    // photos open in the picture viewer; songs, in the music player
+    const icons = body.firstElementChild!.firstElementChild!.children;
+    files.forEach((f, k) => onOpen(icons[k], () => (f.kind === "jpg" ? viewPhoto(kit, f) : openPlayer(kit, f))));
   };
   draw();
   kit.files.onChange.add(draw);
+  if (folder === "pendrive") {
+    whenCleaned(draw);
+    warnOfWorm(kit);
+  }
   kit.wm.open({ id: `folder-${folder}`, title: FOLDERS[folder], icon: ICONS.folder, x: 190, y: 120, w: 480, h: 300, content: body,
     onClose: () => kit.files.onChange.delete(draw) });
 }

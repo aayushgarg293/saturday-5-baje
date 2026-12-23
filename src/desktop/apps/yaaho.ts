@@ -3,7 +3,8 @@ import { sizeLabel, type VFile } from "../files";
 import type { Kit } from "../kit";
 import { openBox } from "../openBox";
 import { Transfer, progressBar } from "../progress";
-import { BUDDIES, type Presence, REACTIONS, THREADS, YOU } from "../story";
+import { photoUrl } from "../photos";
+import { BUDDIES, BUZZED, EMOTED, EMOTICONS, type Presence, REACTIONS, STATUSES, THREADS, YOU } from "../story";
 import { type Chat, ThreadRunner } from "../thread";
 import { ReplyBox } from "../typing";
 import type { XpWindow } from "../windows";
@@ -29,12 +30,17 @@ type Person = {
   stranger?: boolean;
   presence: Presence;
   message: string;
+  picture?: string;
   log: Line[];
   typing: boolean;
   /** Your turn: the replies on offer, and who to tell which you sent. */
   ask: { replies: string[]; answer: (k: number) => void } | null;
   /** A file on its way to them (one at a time). */
   sending: boolean;
+  /** Times you've buzzed them, when the last was (this.clock), and the emoticons they've answered. */
+  buzzed: number;
+  lastBuzz: number;
+  emoted: Set<string>;
   win: { xp: XpWindow; log: HTMLDivElement; status: HTMLDivElement; box: ReplyBox } | null;
 };
 
@@ -65,7 +71,7 @@ export class Yaaho implements Chat {
     this.wm = kit.wm;
     this.sounds = kit.sounds;
     addStyles("yaaho", CSS);
-    for (const b of BUDDIES) this.people.set(b.id, { ...b, log: [], typing: false, ask: null, sending: false, win: null });
+    for (const b of BUDDIES) this.people.set(b.id, { ...b, log: [], typing: false, ask: null, sending: false, buzzed: 0, lastBuzz: -99, emoted: new Set(), win: null });
     this.runners = THREADS.map((t) => new ThreadRunner(t, this));
     // a few things you do get a quick reaction (sending the wrong file…: story.ts)
     kit.tasks.onPost.add((task) => {
@@ -119,8 +125,11 @@ export class Yaaho implements Chat {
   ask(id: string, replies: string[], answer: (k: number) => void) {
     const p = this.person(id);
     p.ask = { replies, answer };
-    p.win?.box.offer(replies);
-    if (p.win) this.wm.flash(p.win.xp);
+    if (p.win) {
+      p.win.box.offer(replies);
+      toNewest(p.win.log);
+      this.wm.flash(p.win.xp);
+    }
   }
 
   presence(id: string, presence: Presence) {
@@ -183,10 +192,28 @@ export class Yaaho implements Chat {
     }
     const root = document.createElement("div");
     root.className = "ym-chat";
-    root.innerHTML = `<div class="ym-tools"><span>☺ Emoticons</span><span>♫ Audibles</span><span class="file">⇪ Send File</span></div>`;
+    root.innerHTML = `<div class="ym-tools"><span class="emo">☺ Emoticons</span><span class="buzz">⚡ BUZZ!</span><span class="file">⇪ Send File</span></div>
+      <div class="ym-emos" hidden></div><div class="ym-mid"><div class="ym-pics"><img class="them"><img class="me"></div></div>`;
     root.querySelector(".file")!.addEventListener("click", () => this.chooseFile(p));
+    root.querySelector(".buzz")!.addEventListener("click", () => this.buzzThem(p));
+    // the emoticons: a little tray that opens under the toolbar; pick one and it's sent
+    const emos = root.querySelector<HTMLDivElement>(".ym-emos")!;
+    root.querySelector(".emo")!.addEventListener("click", () => (emos.hidden = !emos.hidden));
+    for (const e of EMOTICONS) {
+      const b = document.createElement("span");
+      b.textContent = e;
+      b.addEventListener("click", () => {
+        emos.hidden = true;
+        this.sendEmoticon(p, e);
+      });
+      emos.append(b);
+    }
+    // the two display pictures down the side: theirs, and yours
+    root.querySelector<HTMLImageElement>(".them")!.src = p.picture ? photoUrl(p.picture) : NOBODY;
+    root.querySelector<HTMLImageElement>(".me")!.src = photoUrl(YOU.picture);
     const log = document.createElement("div");
     log.className = "ym-log";
+    root.querySelector(".ym-mid")!.prepend(log);
     const status = document.createElement("div");
     status.className = "ym-status";
     const box = new ReplyBox();
@@ -196,7 +223,7 @@ export class Yaaho implements Chat {
       p.ask = null;
       ask?.answer(k);
     };
-    root.append(log, status, box.el);
+    root.append(status, box.el);
     // the first two chats open apart, so both can be seen at once
     const [x, y] = CHAT_SPOTS[this.chats++ % CHAT_SPOTS.length];
     const xp = this.wm.open({ id: `chat-${id}`, title: `${id} - Instant Message`, icon: ICONS.yaaho, x, y, w: 390, h: 380, content: root, behind: !inFront });
@@ -204,9 +231,66 @@ export class Yaaho implements Chat {
     p.win = { xp, log, status, box };
     for (const line of p.log) log.append(lineEl(line, id));
     if (p.presence === "offline" && !p.log.length) log.append(lineEl({ from: "system", text: `${id} is offline. Your messages will be delivered when they sign in.` }, id));
-    log.scrollTop = log.scrollHeight;
     if (p.ask) box.offer(p.ask.replies);
+    toNewest(log);
     this.drawStatus(p);
+  }
+
+  /** You BUZZ them: your window shakes too, and they say something back the first couple of times (story.ts, BUZZED). */
+  private buzzThem(p: Person) {
+    if (p.presence === "offline") return messageBox(this.wm, "ym-nofile", "Yaaho! Messenger", `${p.id} is offline: a BUZZ can't reach them.`);
+    if (this.clock - p.lastBuzz < 6) return; // (Yaaho! made you wait between buzzes, too)
+    p.lastBuzz = this.clock;
+    this.add(p, { from: "buzz", text: "BUZZ!!!" });
+    this.sounds.play("buzz");
+    this.win(p)?.xp.shake();
+    const back = BUZZED[p.id]?.[p.buzzed++];
+    if (back) this.later(2, () => (back === "BUZZ" ? this.buzz(p.id) : this.receive(p.id, back)));
+  }
+
+  /** An emoticon, sent by itself (it doesn't take your turn in the conversation). */
+  private sendEmoticon(p: Person, emoticon: string) {
+    this.add(p, { from: "you", text: emoticon });
+    this.sounds.play("click");
+    if (p.presence === "offline") return;
+    const said = EMOTED[p.id] ?? {};
+    const key = emoticon in said ? emoticon : "*";
+    if (!said[key] || p.emoted.has(key)) return;
+    p.emoted.add(key);
+    this.later(2.5, () => this.receive(p.id, said[key]));
+  }
+
+  /** Do `fn` after `seconds` on the desktop (not while you're leaned back: the chats wait for you). */
+  private later(seconds: number, fn: () => void) {
+    const stop = this.kit.tick((dt) => {
+      seconds -= dt;
+      if (seconds > 0) return;
+      stop();
+      fn();
+    });
+  }
+
+  /** Your status message: a little menu of them, under your name (the first change, Priya notices: story.ts). */
+  private pickStatus(anchor: HTMLElement) {
+    const old = this.listBody.querySelector(".ym-statuses");
+    if (old) return old.remove();
+    const menu = document.createElement("div");
+    menu.className = "ym-statuses";
+    for (const s of STATUSES) {
+      const row = document.createElement("div");
+      row.textContent = s;
+      row.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (s !== YOU.status) {
+          YOU.status = s;
+          const priya = this.people.get("priya_cute_angel");
+          if (priya?.log.length && !this.kit.tasks.isDone("statusChanged")) this.kit.tasks.complete("statusChanged");
+        }
+        this.drawList();
+      });
+      menu.append(row);
+    }
+    anchor.after(menu);
   }
 
   /** "Send File": pick a file, then send it (slowly). */
@@ -246,7 +330,7 @@ export class Yaaho implements Chat {
     const w = this.win(p);
     if (!w) return;
     w.log.append(lineEl(line, p.id));
-    w.log.scrollTop = w.log.scrollHeight;
+    toNewest(w.log);
   }
 
   /** Their chat window, if it's still open. */
@@ -277,8 +361,12 @@ export class Yaaho implements Chat {
     const others = [...this.people.values()].filter((p) => p.stranger && p.log.length);
     const on = all.filter((p) => p.presence !== "offline").length;
     body.innerHTML = `<div class="ym-brand">Yaaho! <span>Messenger</span></div>
-      <div class="ym-me"><div class="pic"></div><div><b>${YOU.id}</b><span>● ${YOU.status}</span></div></div>
+      <div class="ym-me"><img class="pic"><div><b>${YOU.id}</b><span class="status" title="Change your status message">● <i></i> ▾</span></div></div>
       <div class="ym-group">▾ Friends (${on}/${all.length})</div>`;
+    body.querySelector<HTMLImageElement>(".ym-me .pic")!.src = photoUrl(YOU.picture);
+    const me = body.querySelector<HTMLDivElement>(".ym-me")!;
+    me.querySelector("i")!.textContent = YOU.status;
+    me.querySelector(".status")!.addEventListener("click", () => this.pickStatus(me));
     for (const p of [...all, ...others]) {
       if (p === others[0]) {
         const g = document.createElement("div");
@@ -288,7 +376,8 @@ export class Yaaho implements Chat {
       }
       const row = document.createElement("div");
       row.className = `ym-buddy ${p.presence}`;
-      row.innerHTML = `<div class="ym-face ${p.presence}"></div><div><div class="name"></div><div class="msg"></div></div>`;
+      row.innerHTML = `<div class="ym-dp"><img><div class="ym-face ${p.presence}"></div></div><div><div class="name"></div><div class="msg"></div></div>`;
+      row.querySelector("img")!.src = p.picture ? photoUrl(p.picture) : NOBODY;
       row.querySelector(".name")!.textContent = p.id;
       row.querySelector(".msg")!.textContent = p.message;
       onOpen(row, () => {
@@ -302,6 +391,15 @@ export class Yaaho implements Chat {
     ad.innerHTML = "<b>Yaaho! Mail</b>: now 1 GB free storage!";
     body.append(ad);
   }
+}
+
+/** The display picture of someone who hasn't set one: Yaaho!'s grey nobody (a head and shoulders). */
+const NOBODY = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#c9d3e0"/><circle cx="20" cy="15" r="8" fill="#8e9db3"/><path d="M4 40c0-11 7-16 16-16s16 5 16 16z" fill="#8e9db3"/></svg>')}`;
+
+/** Scroll a chat to its newest line. (Also once the replies are on offer: they make the chat shorter, and would hide it.) */
+function toNewest(log: HTMLElement) {
+  log.scrollTop = log.scrollHeight;
 }
 
 /** One line of a chat: "name: text", or a grey note, or BUZZ!!! (`them`: their ID). */
@@ -327,14 +425,23 @@ const CSS = /* css */ `
   animation: ym-spin 0.9s linear infinite; }
 @keyframes ym-spin { to { transform: rotate(360deg); } }
 .ym-me { display: flex; gap: 8px; padding: 8px; border-bottom: 1px solid #cfd9e8; background: linear-gradient(#f6f9fd, #e1eaf6); }
-.ym-me .pic { width: 34px; height: 34px; flex: none; border: 1px solid #99a; background: linear-gradient(135deg, #4a7fc1, #1d3f7a); }
+.ym-me .pic { width: 34px; height: 34px; flex: none; border: 1px solid #99a; object-fit: cover; }
 .ym-me b { display: block; margin-bottom: 2px; }
-.ym-me span { color: #2e8b2e; }
+.ym-me .status { color: #2e8b2e; }
+.ym-me .status i { font-style: normal; }
+.ym-me .status:hover { text-decoration: underline; }
+.ym-statuses { margin: 0 8px 4px; background: #fff; border: 1px solid #7f9db9; box-shadow: 2px 2px 4px rgba(0, 0, 0, 0.25); }
+.ym-statuses div { padding: 3px 8px; }
+.ym-statuses div:hover { color: #fff; background: #316ac5; }
 .ym-group { padding: 4px 8px; font-weight: bold; color: #334; background: #eef3fa; border-bottom: 1px solid #dde4ee; }
 .ym-buddy { display: flex; gap: 6px; padding: 4px 8px; }
 .ym-buddy:hover { background: #dbe8fb; }
-.ym-face { width: 13px; height: 13px; flex: none; margin-top: 1px; border-radius: 50%; background: #f2d024; box-shadow: inset 0 0 0 1px #9a7a00; }
-.ym-face.offline { background: #cfcfcf; box-shadow: inset 0 0 0 1px #8a8a8a; }
+.ym-dp { position: relative; width: 24px; height: 24px; flex: none; }
+.ym-dp img { width: 24px; height: 24px; object-fit: cover; border: 1px solid #99a; box-sizing: border-box; }
+.ym-buddy.offline .ym-dp img { filter: grayscale(1); opacity: 0.6; }
+/* the little smiley that says who's online, on the corner of their picture */
+.ym-face { position: absolute; right: -4px; bottom: -3px; width: 11px; height: 11px; border-radius: 50%; background: #f2d024; box-shadow: inset 0 0 0 1px #9a7a00, 0 0 0 1px #fff; }
+.ym-face.offline { background: #cfcfcf; box-shadow: inset 0 0 0 1px #8a8a8a, 0 0 0 1px #fff; }
 .ym-face.idle { background: radial-gradient(circle at 70% 30%, #fff 20%, transparent 22%), #f2d024; }
 .ym-buddy .name { font-weight: bold; }
 .ym-buddy.offline .name { color: #888; font-weight: normal; }
@@ -345,13 +452,21 @@ const CSS = /* css */ `
 .ym-chat { height: 100%; display: flex; flex-direction: column; background: #e6edf7; }
 .ym-tools { height: 22px; flex: none; display: flex; gap: 12px; align-items: center; padding: 0 8px; color: #445;
   border-bottom: 1px solid #c5d2e4; background: linear-gradient(#fbfdff, #e1e9f5); }
-.ym-log { flex: 1; overflow: auto; margin: 4px; padding: 6px; background: #fff; border: 1px solid #9fb1cc;
+.ym-mid { flex: 1; min-height: 0; display: flex; }
+.ym-pics { width: 58px; flex: none; display: flex; flex-direction: column; justify-content: space-between; padding: 4px 4px 4px 0; }
+.ym-pics img { width: 54px; height: 54px; object-fit: cover; border: 1px solid #9fb1cc; background: #fff; padding: 1px; box-sizing: border-box; }
+.ym-emos { flex: none; display: flex; gap: 4px; padding: 3px 8px; background: #fffbe0; border-bottom: 1px solid #e0d090; }
+.ym-emos[hidden] { display: none; }
+.ym-emos span { min-width: 26px; padding: 1px 4px; text-align: center; background: #fff; border: 1px solid #d9c98a; border-radius: 3px; font: bold 12px Arial, sans-serif; }
+.ym-emos span:hover { background: #ffeeb0; }
+.ym-log { flex: 1; min-width: 0; overflow: auto; margin: 4px; padding: 6px; background: #fff; border: 1px solid #9fb1cc;
   font: 12px Arial, sans-serif; line-height: 1.5; user-select: text; }
 .ym-log .you b { color: #1a3fbf; }
 .ym-log .they b { color: #c01818; }
 .ym-log .system { color: #888; font-style: italic; }
 .ym-log .buzz { color: #c01818; font-weight: bold; }
-.ym-tools .file:hover { text-decoration: underline; }
+.ym-tools span:hover { text-decoration: underline; }
+.ym-tools .buzz { color: #c01818; font-weight: bold; }
 .ym-transfer { display: flex; align-items: center; gap: 6px; margin: 3px 0; color: #555; font-size: 11px; }
 .ym-transfer .xp-progress { width: 140px; }
 .ym-status { height: 15px; flex: none; padding: 0 8px; color: #556; font-size: 10px; }

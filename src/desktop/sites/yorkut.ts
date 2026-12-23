@@ -312,6 +312,8 @@ function rohan(nav: Nav): Page {
 }
 
 function album(nav: Nav): Page {
+  // (Rohan, if he's online, notices you've been through his album: story.ts, REACTIONS)
+  if (!nav.kit.tasks.isDone("sawAlbum")) nav.kit.tasks.complete("sawAlbum");
   const main = document.createElement("div");
   main.innerHTML = `<h2>new city new life :)</h2>`;
   for (const p of ROHAN_ALBUM) {

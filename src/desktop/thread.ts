@@ -19,7 +19,15 @@ export type Step =
   | { status: Presence }
   | { buzz: true }
   | { mark: string }
+  | If
   | WaitFor;
+
+/**
+ * Remembering: `then` plays only if you've done this task, or a conversation
+ * has reached this `mark` (a reply you picked earlier can leave one, in its
+ * own `then`); otherwise `else`, if there is one.
+ */
+export type If = { if: string; then: Step[]; else?: Step[] };
 
 /**
  * Wait until you've done something (a task: "songSent"), while the rest of
@@ -150,6 +158,9 @@ export class ThreadRunner {
       this.wait(GAP);
     } else if ("mark" in step) {
       chat.mark(step.mark);
+    } else if ("if" in step) {
+      const then = chat.isDone(step.if) ? step.then : step.else;
+      if (then) this.stack.push({ steps: then, i: 0 });
     } else if ("waitFor" in step) {
       this.task = { step, t: 0, nudged: 0 };
     }

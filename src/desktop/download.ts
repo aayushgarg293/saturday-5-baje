@@ -1,4 +1,5 @@
 import { ICONS } from "./apps/basic";
+import { openPlayer } from "./apps/jhankaar";
 import { FOLDERS, sizeLabel, type VFile } from "./files";
 import type { Kit } from "./kit";
 import { Transfer, progressBar } from "./progress";
@@ -31,12 +32,14 @@ export function download(kit: Kit, file: VFile, from: string) {
 }
 
 function progress(kit: Kit, file: VFile, from: string) {
+  // (the story hears that a download has begun: someone turns up on Yaaho! to fill the wait, story.ts)
+  if (!kit.tasks.isDone("downloadStarted")) kit.tasks.complete("downloadStarted");
   const body = document.createElement("div");
   body.className = "xp-dialog";
   body.innerHTML = `<div class="what"></div><div class="from"></div><div class="bar"></div>
     <div class="facts2"><div>Estimated time left: <span class="left"></span></div>
     <div>Download to: C:\\...\\${FOLDERS[file.folder]}\\</div><div>Transfer rate: <span class="rate"></span></div></div>
-    <div class="buttons"><span class="xp-button cancel">Cancel</span></div>`;
+    <div class="buttons"><span class="xp-button play" hidden>Open</span> <span class="xp-button cancel">Cancel</span></div>`;
   body.querySelector(".from")!.textContent = `${file.name} from ${from}`;
   const bar = progressBar();
   body.querySelector(".bar")!.append(bar.el);
@@ -55,6 +58,13 @@ function progress(kit: Kit, file: VFile, from: string) {
     left.textContent = `${sizeLabel(file.size)} downloaded`;
     bar.set(1);
     cancel.textContent = "Close";
+    // now it's here, Open plays it (the music player: apps/jhankaar.ts)
+    const play = body.querySelector<HTMLSpanElement>(".play")!;
+    play.hidden = false;
+    play.addEventListener("click", () => {
+      kit.wm.close(win);
+      openPlayer(kit, file);
+    });
     kit.sounds.play("ding");
   });
   // every frame: move the transfer on; redraw its numbers a few times a second (every frame, they'd flicker)

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { buildCooler } from "./cooler";
+import { buildGlows } from "./glows";
 import { buildHardware } from "./hardware";
 import { flat, toon } from "../../render/toon";
 import { Parts } from "../kit";
@@ -12,6 +13,7 @@ import { CLOCK, COUNTER, FANS, HALL, TUBES } from "./plan";
  *   the ceiling fans       turning
  *   the tubelights         the tubes glow (drawn unlit), and two lamps
  *                          light the room: daylight barely reaches in
+ *   the screens' glow      and the stairwell's bulb: drawn light (glows.ts)
  *   the wall clock         its face, and hands that show the game's time
  *   the modem's lights     blinking on the owner's counter
  *
@@ -43,6 +45,8 @@ export function buildRoom(frame: THREE.Matrix4): Room {
   group.add(buildHardware());
   // the water cooler (cooler.ts: its jug is see-through, so it's its own meshes)
   group.add(buildCooler());
+  // the screens' light on the booths, and the bulb in the stairwell (glows.ts: drawn, one mesh)
+  group.add(buildGlows());
   const floorY = HALL.floor;
 
   // --- fans: a motor housing and three blades, one mesh each, turning ------------------------
@@ -71,10 +75,11 @@ export function buildRoom(frame: THREE.Matrix4): Room {
   const glow = new THREE.Mesh(tubes.geometry(), flat(0xeef6ff, { vertexColors: true }));
   glow.name = "tubeGlow";
   group.add(glow);
-  // two lamps down the hall, a cool tubelight white: well below the ceiling
-  // (right under it, they'd make a bright hotspot there) and soft
+  // two lamps down the hall, well below the ceiling (right under it, they'd make a bright hotspot there)
+  // and soft. A warm white: old tubes behind dusty covers, and a cool one left the hall flat and grey
+  // (0xe8f0ff at 3.5 until the review of 23 Dec 2026)
   for (const z of [-4.2, -9.4]) {
-    const lamp = new THREE.PointLight(0xe8f0ff, 3.5, LAMP_REACH, 0.8);
+    const lamp = new THREE.PointLight(0xfff0d6, 3.8, LAMP_REACH, 0.8);
     lamp.position.set(-1.0, floorY + 1.9, z);
     group.add(lamp);
   }

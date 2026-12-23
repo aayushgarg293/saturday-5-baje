@@ -140,4 +140,5 @@ export const CSS = /* css */ `
 .xp-button { display: inline-block; min-width: 70px; padding: 3px 10px; text-align: center; border: 1px solid #003c74;
   border-radius: 3px; background: linear-gradient(#fff, #ece9d8 85%, #d6d0c5); }
 .xp-button:hover { box-shadow: inset 0 0 0 2px #f8b636; }
+.xp-button[hidden] { display: none; }
 `;

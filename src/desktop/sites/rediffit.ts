@@ -1,3 +1,4 @@
+import { penDriveInfected } from "../virus";
 import { fileIcon } from "../apps/basic";
 import type { Nav, Page } from "../apps/xplorer";
 import { addStyles } from "../css";
@@ -186,6 +187,8 @@ function compose(nav: Nav): Page {
     if (uploading) return (note.textContent = "Please wait: your file is still being attached.");
     // the team photo is what Rohan asked for; another photo, he wonders why (story.ts, REACTIONS)
     if (attached) kit.tasks.complete(attached.tag === "teamPhoto" ? "photoMailed" : "wrongPhoto");
+    // (a file off a pen drive that still has the cafe PC's worm on it takes the worm along: virus.ts)
+    if (attached?.folder === "pendrive" && penDriveInfected() && !kit.tasks.isDone("virusMailed")) kit.tasks.complete("virusMailed");
     nav.go(`${SITE}/sent`);
   };
   fields.onEnter = send;

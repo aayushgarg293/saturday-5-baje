@@ -29,6 +29,11 @@ export const errands = {
     for (const f of listeners) f();
   },
   onChange: (f: () => void) => listeners.push(f),
+  /**
+   * When you paid at the cafe and left (minutes after midnight; null: not yet, or not known). Her chit says
+   * "6 baje tak!", and at the door she knows whether you kept to it (activities/comingHome.ts).
+   */
+  cafeLeftAt: null as number | null,
   /** Any errand at all (not counting the cafe)? */
   anyErrand: () => CHIT.some(({ errand }) => errand !== "cafe" && done.has(errand)),
 };

@@ -32,6 +32,8 @@ import { frontDrawn, frontIsUp, frontReady, frontResuming, openFront } from "./u
 import { buildTownMap } from "./ui/townMap";
 import { buildTouchControls } from "./ui/touchControls";
 import { touchFirst } from "./core/device";
+import { say } from "./ui/caption";
+import { cafeBill, showParchi } from "./ui/parchi";
 import { quality } from "./core/quality";
 import { buildTownWalkers } from "./people/townWalkers";
 import { buildTownTraffic } from "./world/townTraffic";
@@ -47,7 +49,7 @@ import { mummyCallsAfterYou, mummyHasCalled } from "./activities/leavingHome";
 import { type Saved, clearSave, readSave, writeSave } from "./core/save";
 import { townState } from "./core/townState";
 import { buildErrands } from "./activities/errands";
-import { broughtHome, buildComingHome } from "./activities/comingHome";
+import { CAFE_BY, buildComingHome } from "./activities/comingHome";
 import { onPromptTap, showPrompt } from "./ui/prompt";
 import { buildAreas } from "./world/areas";
 import { buildBackdrop } from "./world/backdrop";
@@ -57,7 +59,7 @@ import { buildLaundry } from "./world/laundry";
 import { buildNameplates } from "./world/nameplates";
 import { buildWallArt } from "./world/wallArt";
 import { buildLabels } from "./world/props/labels";
-import { HALL, PAY_SPOT, STAIR, STAIR_TOP, yourSeat } from "./world/cafe/plan";
+import { HALL, PAY_SPOT, STAIR, STAIR_TOP, YOUR_BOOTH, yourSeat } from "./world/cafe/plan";
 import { buildOwnerScreen } from "./world/cafe/ownerScreen";
 import { pcoSigns } from "./world/cafe/pco";
 import { buildRoom } from "./world/cafe/room";
@@ -253,7 +255,21 @@ const canPay = () => loggedOff && !paid && atCounter();
 function pay() {
   paid = true;
   errands.markDone("cafe"); // (the chit's first line)
+  errands.cafeLeftAt = gameClock.minutes; // (was it by 6, as she said? She'll ask at the door)
   cafePeople.pay(charge(visitMinutes));
+  // his bill, torn off the book, a moment after he's said the amount (ui/parchi.ts)
+  window.setTimeout(() => showParchi(cafeBill(YOUR_BOOTH, visitMinutes, charge(visitMinutes)), 7), 1500);
+}
+/**
+ * Back on the street after the cafe with the chit untouched: a word, once, that the errands are still there
+ * (a player who walks straight home meets "Ek bhi kaam nahi kiya?" and never finds the rest of the town).
+ */
+let remindedOfChit = false;
+function remindOfTheChit() {
+  if (remindedOfChit || !paid || inCafe() || player.pos.y > 0.5) return;
+  remindedOfChit = true;
+  const left = CHIT.filter((c) => c.errand !== "cafe" && !errands.isDone(c.errand)).length;
+  if (left > 0) say("", `Mummy ki chit mein abhi ${left} kaam baaki hain… ${touchFirst ? "📝 dabao" : "[Tab] dabao"}`, 6);
 }
 /** Leaving without paying: back to the top of the stairs, and he calls out (not too often). */
 let lastCallOut = -99;
@@ -274,9 +290,10 @@ function stopAtTheStairs() {
 // --- home: the end ------------------------------------------------------------------------
 // Once you've been to the cafe, or done any of Mummy's errands, home's door is open as you come up to
 // it, and she's in it (activities/comingHome.ts). E: a few words with her, then you go in: the screen
-// and the sound fade, and the title card comes up, with what you brought home.
+// and the sound fade, and the title card comes up, with her chit as you brought it home.
 let ended = false;
 const comingHome = buildComingHome(street.homeDoorFrame, player.pos);
+scene.add(comingHome.lamp);
 scene.add(comingHome.group); // (not in an area: it shows and hides itself, and it's only a door and her)
 const canGoHome = () => !ended && !player.frozen && comingHome.canGoIn();
 function goHome() {
@@ -286,7 +303,13 @@ function goHome() {
     hideChit();
     audio.fadeOut(4);
     clearSave(); // (the walk's done: next time, a new Saturday)
-    playEnding(broughtHome());
+    playEnding(
+      {
+        cafeOnTime: errands.cafeLeftAt === null ? null : errands.cafeLeftAt <= CAFE_BY,
+        bill: paid ? cafeBill(YOUR_BOOTH, visitMinutes, charge(visitMinutes)) : null,
+      },
+      desktop.kit.tasks.isDone("priyaAsked"),
+    );
     input.unlock();
   });
 }
@@ -427,7 +450,7 @@ function snapshot(): Saved {
     minutes: gameClock.minutes,
     at: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch },
     errands: CHIT.map((c) => c.errand).filter((e) => errands.isDone(e)),
-    cafe: loggedOff ? { visitMinutes, paid, tasks: desktop.kit.tasks.list() } : null,
+    cafe: loggedOff ? { visitMinutes, paid, leftAt: errands.cafeLeftAt, tasks: desktop.kit.tasks.list() } : null,
   };
 }
 let sinceSaved = 0;
@@ -450,6 +473,7 @@ function restore(s: Saved) {
     connected = loggedOff = true;
     visitMinutes = s.cafe.visitMinutes;
     paid = s.cafe.paid;
+    errands.cafeLeftAt = s.cafe.leftAt ?? null;
     yourScreen.logOff();
     for (const t of s.cafe.tasks) desktop.kit.tasks.complete(t);
   }
@@ -458,10 +482,14 @@ function restore(s: Saved) {
 const saved = readSave();
 if (saved) {
   restore(saved);
-  frontResuming(() => {
-    clearSave();
-    location.reload();
-  });
+  const hour = Math.floor(saved.minutes / 60) % 12 || 12, minute = String(Math.floor(saved.minutes % 60)).padStart(2, "0");
+  frontResuming(
+    () => {
+      clearSave();
+      location.reload();
+    },
+    { time: `${hour}:${minute}`, done: saved.errands.length, of: CHIT.length },
+  );
 }
 
 // the pause screen's "start over": the walk is lost, so a second press to be sure
@@ -505,6 +533,7 @@ function update(dt: number) {
   dinnerTime.update(dt, player.pos);
   autoSave(dt);
   comingHome.update(time, dt, player.pos);
+  remindOfTheChit();
   cafeRoom.update(dt);
   for (const f of shopFans) f.update(dt);
   for (const l of laundry) l.update(time);

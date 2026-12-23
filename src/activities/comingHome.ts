@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CHIT, errands } from "../core/errands";
+import { errands } from "../core/errands";
 import { makeRng } from "../core/rng";
 import { timeOfDay } from "../core/timeOfDay";
 import { type Action, makeActor, v } from "../people/actor";
@@ -16,12 +16,14 @@ import { Parts } from "../world/kit";
  * the two of you have a few words, built from what you did (core/errands.ts):
  *
  *   late          after 7:30: "Kitni der kar di!"
+ *   the cafe      her chit said "6 baje tak!": a word if you left it later than
+ *                 that (you will have, if you waited for Rohan), a pat if not
  *   everything    all five errands: "Shabaash! Sab le aaya?"
  *   not quite     a light tease for what's missing (two at most)
  *   always        "Chal andar aa, khana lag gaya hai."
  *
  * and then you go in: main.ts fades to the ending card (ui/ending.ts), which
- * lists what came home with you (`broughtHome`).
+ * shows her chit with a tick by each thing you did.
  *
  * Walk off instead, and she stays in the door a moment ("Ab kahan chala?").
  * FRAME: the door's (street.homeDoorFrame): its middle at the threshold, +z
@@ -32,6 +34,12 @@ type Line = { who: string; line: string; seconds: number };
 
 export type ComingHome = {
   group: THREE.Group;
+  /**
+   * The bulb over the door, as a real light on her (the street's lamps are only drawn: world/evening.ts).
+   * It goes in the scene by itself and stays there, dark until she's at the door: a light that appears
+   * later makes the browser rebuild every material at that moment, a long stutter right at the ending.
+   */
+  lamp: THREE.PointLight;
   /** Can you go in now (allowed, near, and not already)? */
   canGoIn(): boolean;
   /** E at the door: the few words, then `onIn` (the ending). */
@@ -42,17 +50,14 @@ export type ComingHome = {
 
 /** She comes to the door when you're this near (metres from the threshold), and you can go in from this near. */
 const SEEN = 6, IN_REACH = 2.4;
+/** The door's bulb on her: its brightness once it's dark out, and how far it reaches (it stays on the step). */
+const LAMP = { brightness: 5.5, reach: 3.4 };
+/** It comes up with the evening: nothing before 5:30, all of it by 6:30 (in daylight she needs none). */
+const DUSK = [17.5 * 60, 18.5 * 60];
 /** Late, by her: after 7:30. */
 const LATE = 19 * 60 + 30;
-
-/** What came home, in a few words each, for the ending card. */
-const BROUGHT: Partial<Record<(typeof CHIT)[number]["errand"], string>> = {
-  kapde: "Papa ke kapde",
-  dawai: "Dettal-Krocin",
-  stampPaper: "stamp paper",
-  parcel: "Mama ka parcel",
-  sabzi: "tamatar",
-};
+/** Her chit's "6 baje tak!" for the cafe (a few minutes' grace: the stairs, the counter). */
+export const CAFE_BY = 18 * 60 + 5;
 
 /** Her tease for each thing not brought. */
 const TEASE: Record<"kapde" | "dawai" | "stampPaper" | "parcel" | "sabzi", string> = {
@@ -62,10 +67,6 @@ const TEASE: Record<"kapde" | "dawai" | "stampPaper" | "parcel" | "sabzi", strin
   parcel: "Parcel? Cafe mein hi reh gaya kya dimaag bhii.....",
   sabzi: "Tamatar? Ab aaj bina tamatar ki sabzi banegi.",
 };
-
-export function broughtHome(): string[] {
-  return CHIT.flatMap(({ errand }) => (errands.isDone(errand) && BROUGHT[errand] ? [BROUGHT[errand]!] : []));
-}
 
 export function buildComingHome(doorFrame: THREE.Matrix4, playerPos: THREE.Vector3): ComingHome {
   const group = new THREE.Group();
@@ -98,6 +99,10 @@ export function buildComingHome(doorFrame: THREE.Matrix4, playerPos: THREE.Vecto
   ];
   const mummy = makeActor({ person, at: { x: 0, z: 0.25, turn: 0 }, actions, notice: "glance" });
 
+  // the bulb's light: warm, just in front of the door and a little above her head
+  const lamp = new THREE.PointLight(0xffd9a0, 0, LAMP.reach, 1.2);
+  lamp.position.set(0.15, 1.95, 1.3).applyMatrix4(doorFrame); // (out from the wall: on her, more than on it)
+
   let state: "shut" | "waiting" | "talking" | "in" = "shut";
   let said: { lines: Line[]; next: number; wait: number; done: () => void } | null = null;
   let toldOff = false;
@@ -115,6 +120,13 @@ export function buildComingHome(doorFrame: THREE.Matrix4, playerPos: THREE.Vecto
     if (late) lines.push(her("Kitni der kar di! Saadhe saat baj gaye, pata hai?", 4), you("Sorry Mummy… time ka pata hi nahi chala."));
     if (missing.length === 0) lines.push(her("Shabaash! Sab le aaya?"), you("Haan Mummy, sab. Kapde, dawai, stamp paper, parcel, tamatar."), her("Shabaash beta! Papa se tareef karni padegi aaj toh."));
     else if (missing.length === 5) lines.push(her("Ek bhi kaam nahi kiya? Haan, cafe yaad tha bas…", 4));
+    // the cafe's "6 baje tak!" (not on top of "Kitni der kar di!": one scolding about the time is enough)
+    const left = errands.cafeLeftAt;
+    if (left !== null && !late && missing.length === 0 && left <= CAFE_BY) lines.push(her("Aur cafe se bhi time pe nikal aaya. Aaj suraj kahan se nikla hai?", 4));
+    if (left !== null && !late && left > CAFE_BY) {
+      lines.push(her("Aur cafe? Chhe baje tak bola tha na, chit pe likha tha.", 4), you("Rohan late aaya tha, Mummy… uske yahan light chali gayi thi.", 3.5),
+        her("Haan haan. Ab har Saturday yahi kahani hogi.", 3.5));
+    }
     else {
       // a tease for each thing missing, two at most (the parcel's says "cafe": only if you went)
       for (const e of missing.slice(0, 2)) lines.push(her(e === "parcel" && !errands.isDone("cafe") ? "Parcel? Mama phone karenge, kya bolungi?" : TEASE[e]));
@@ -127,6 +139,7 @@ export function buildComingHome(doorFrame: THREE.Matrix4, playerPos: THREE.Vecto
 
   return {
     group,
+    lamp,
     canGoIn: () => state === "waiting" && nearDoor() < IN_REACH,
     goIn(onIn) {
       state = "talking";
@@ -151,6 +164,10 @@ export function buildComingHome(doorFrame: THREE.Matrix4, playerPos: THREE.Vecto
           group.visible = false;
         }
       }
+      // the bulb on her: with the evening, and only while the door's open (it eases on and off)
+      const dusk = THREE.MathUtils.smoothstep(timeOfDay.minutes, DUSK[0], DUSK[1]);
+      const want = group.visible ? LAMP.brightness * dusk : 0;
+      lamp.intensity += (want - lamp.intensity) * Math.min(1, dt * 3);
       if (!group.visible) return;
       mummy.update(t, dt, player);
       if (state !== "talking" || !said) return;

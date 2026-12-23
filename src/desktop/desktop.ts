@@ -1,10 +1,14 @@
 import { touchFirst, viewport } from "../core/device";
 import type { AudioEngine } from "../audio/engine";
+import { SongPlayer } from "../audio/songPlayer";
 import { YOUR_BOOTH } from "../world/cafe/plan";
 import { ICONS, messageBox, openFolder, openMyComputer, openMyDocuments, openRecycleBin } from "./apps/basic";
+import { JHANKAAR_ICON, openPlayer } from "./apps/jhankaar";
 import { openMinesweeper } from "./apps/minesweeper";
 import { Xplorer } from "./apps/xplorer";
+import { deskPapers } from "./deskPapers";
 import { StickyNote } from "./stickyNote";
+import { TimeUp } from "./timeUp";
 import { Yaaho } from "./apps/yaaho";
 import { CafeTimer } from "./cafeTimer";
 import { MATCH } from "./cricket";
@@ -47,6 +51,8 @@ export class Desktop {
   private used = 0;
   /** The cafe's timer strip, top right. */
   private timer = new CafeTimer(YOUR_BOOTH);
+  /** Its "5 minutes left" box. */
+  private timeUp: TimeUp;
   /** Things moved on every frame while the desktop is up (downloads, pages loading, the chats). */
   private tickers = new Set<(dt: number) => void>();
   readonly sounds: DesktopSounds;
@@ -77,7 +83,8 @@ export class Desktop {
     this.screen.style.backgroundImage = `url(${wallpaperImage(SCREEN.w, SCREEN.h)})`;
     this.glass.append(this.screen, div("xp-crt"));
     bezel.append(this.glass);
-    this.overlay.append(bezel, this.note.el);
+    // (round the monitor: the papers that are always there, left, and the sticky note that comes and goes, right)
+    this.overlay.append(bezel, deskPapers(), this.note.el);
     document.body.append(this.overlay);
     // a click on the bezel or round it (not on the screen) leans you back. (Checked by what was
     // clicked, not by "is it outside the screen": a link's page is gone by the time its click gets here.)
@@ -100,6 +107,7 @@ export class Desktop {
     this.kit = {
       wm: this.windows,
       sounds: this.sounds,
+      music: new SongPlayer(engine),
       files: new Files(),
       tasks: new Tasks(),
       toast: (text) => this.toast(text),
@@ -108,6 +116,7 @@ export class Desktop {
         return () => this.tickers.delete(fn);
       },
     };
+    this.timeUp = new TimeUp(this.kit, () => this.confirmLogOff());
     this.yaaho = new Yaaho(this.kit);
     // the match on Rediffit (cricket.ts): the story hears of the first six, the first wicket, and
     // the result (Sunny shouts about each on Yaaho!: story.ts, REACTIONS)
@@ -154,8 +163,11 @@ export class Desktop {
       if (!this.isOpen) return;
       if (this.leaving) return;
       if (e.code === "Escape") this.onLeave(false);
-      // other keys go to the window in front (typing a reply, a search…)
-      else if (this.windows.focused()?.onKey?.(e)) e.preventDefault();
+      // other keys go to the window in front (typing a reply, a search…): each one used clacks
+      else if (this.windows.focused()?.onKey?.(e)) {
+        e.preventDefault();
+        if (!e.repeat) this.sounds.play("key");
+      }
     });
     this.drawIcons();
   }
@@ -201,6 +213,8 @@ export class Desktop {
     this.yaaho.update(dt);
     MATCH.update(dt);
     for (const fn of this.tickers) fn(dt);
+    this.kit.music.update(dt);
+    this.timeUp.update(this.used);
     this.note.update(dt, (task) => this.kit.tasks.isDone(task), this.used);
   }
 
@@ -218,6 +232,7 @@ export class Desktop {
   /** Close everything (after logging off). */
   reset() {
     this.windows.closeAll();
+    this.kit.music.stop();
     this.chimed = false;
   }
 
@@ -233,6 +248,9 @@ export class Desktop {
     // so there it's just the arrow, in a round button)
     const side = (width - SCREEN.w * this.scale) / 2;
     this.overlay.querySelector(".xp-back")?.classList.toggle("small", side < 120);
+    // (the papers beside the monitor are as wide as that strip, and gone when it's too narrow to read them: deskPapers.ts)
+    this.overlay.style.setProperty("--side", `${side}px`);
+    this.overlay.querySelector(".xp-papers")?.classList.toggle("none", side < 105);
   }
 
   private drawIcons() {
@@ -295,6 +313,7 @@ export class Desktop {
     left.append(
       item(ICONS.xplorer, "Internet Xplorer", byName("xplorer")),
       item(ICONS.yaaho, "Yaaho! Messenger", byName("yaaho")),
+      item(JHANKAAR_ICON, "Jhankaar Player", () => openPlayer(this.kit)),
       item(ICONS.paint, "Paint", denied),
       item(ICONS.game, "Solitaire", denied),
       item(ICONS.mines, "Minesweeper", byName("minesweeper")),

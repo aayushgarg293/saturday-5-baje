@@ -61,15 +61,15 @@ export function addRoadPatches(parts: Parts) {
   }
 }
 
-/** A flat shape facing up, from its corners in order (a fan of triangles from the first). */
-function fan(corners: { x: number; z: number }[]): THREE.BufferGeometry {
+/** A flat shape facing up, from its corners in order (a fan of triangles from the first), `lift` metres above the ground. */
+export function fan(corners: { x: number; z: number }[], lift = LIFT): THREE.BufferGeometry {
   const positions: number[] = [];
   for (let k = 1; k < corners.length - 1; k++) {
     const [a, b, c] = [corners[0], corners[k], corners[k + 1]];
     // wound so it faces up (counter-clockwise seen from above), whichever way the corners went round
     const cross = (b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x);
     const [p, q] = cross < 0 ? [b, c] : [c, b];
-    positions.push(a.x, LIFT, a.z, p.x, LIFT, p.z, q.x, LIFT, q.z);
+    positions.push(a.x, lift, a.z, p.x, lift, p.z, q.x, lift, q.z);
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));

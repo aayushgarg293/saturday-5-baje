@@ -117,24 +117,31 @@
       #prompt.touch button:active { background: rgba(251, 246, 234, 0.85); color: #1a1a1a; }
       canvas { display: block; }
 
-      /* "Click to walk" screen, shown until the mouse is captured */
+      /* "Click to walk" screen, shown until the mouse is captured: the back of Mummy's chit, where the keys
+         are written down in ballpoint (the same ruled paper and ink as the chit: src/ui/chit.ts) */
       #start {
         position: fixed; inset: 0; display: grid; place-items: center;
-        background: rgba(40, 28, 20, 0.45); color: #fff8ec; cursor: pointer;
-        font: 16px/1.6 system-ui, sans-serif; text-align: center; user-select: none;
+        background: rgba(40, 28, 20, 0.45); cursor: pointer; text-align: center; user-select: none;
       }
-      #start h1 { margin: 0 0 12px; font-size: 28px; letter-spacing: 0.04em; }
-      #start p { margin: 0; opacity: 0.85; }
+      #start .paper {
+        box-sizing: border-box; width: min(470px, 88cqw); padding: 16px 22px 30px 40px; transform: rotate(-1.5deg);
+        color: #1f3a8a; font: 16px/26px "Noteworthy", "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive;
+        background: linear-gradient(90deg, transparent 26px, rgba(200, 60, 60, 0.45) 26px, rgba(200, 60, 60, 0.45) 27.5px, transparent 27.5px),
+          repeating-linear-gradient(180deg, #fbf7ea 0 25px, rgba(90, 130, 190, 0.35) 25px 26px);
+        background-color: #fbf7ea; filter: drop-shadow(2px 5px 8px rgba(30, 20, 10, 0.45));
+        clip-path: polygon(0 0, 100% 0, 100% 95%, 92% 98%, 84% 94%, 75% 99%, 66% 95%, 57% 99%, 48% 95%, 38% 98%, 29% 94%, 19% 98%, 10% 95%, 0 98%);
+      }
+      #start h1 { margin: 0; font: 700 24px/52px "Noteworthy", "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive; color: #a8261a; }
+      #start p { margin: 0; }
       #start[hidden] { display: none; }
       /* (paused, what someone was saying would lie over the pause screen's words and its look-speed slider) */
       body:has(#start:not([hidden])) #caption { visibility: hidden; }
-      #start .over { margin-top: 18px; padding: 8px 18px; border: 1px solid rgba(255, 248, 236, 0.5); border-radius: 22px;
-        background: rgba(20, 16, 12, 0.45); color: #fff8ec; font: 14px system-ui, sans-serif; cursor: pointer; }
-      #start .over.sure { border-color: #f2c542; color: #f2c542; }
-      #start .title { margin: 0 0 18px; font: italic 20px Georgia, serif; opacity: 0.9; }
-      #start .look { display: inline-flex; align-items: center; gap: 12px; margin-top: 18px; padding: 8px 16px;
-        border-radius: 22px; background: rgba(20, 16, 12, 0.45); font-size: 14px; }
-      #start .look input { width: 160px; accent-color: #f2c542; }
+      #start .over { margin-top: 12px; padding: 4px 16px; border: 1.5px solid rgba(31, 58, 138, 0.55); border-radius: 22px;
+        background: rgba(251, 247, 234, 0.6); color: #1f3a8a; font: inherit; font-size: 14px; cursor: pointer; }
+      #start .over.sure { border-color: #a8261a; color: #a8261a; }
+      #start .title { font: italic 19px/26px Georgia, serif; color: #4a4038; }
+      #start .look { display: inline-flex; align-items: center; gap: 12px; margin-top: 12px; padding: 0 14px; font-size: 14px; }
+      #start .look input { width: 160px; accent-color: #1f3a8a; }
 
       /* ---- The front page: a shop's shutter, the game's name painted on it (src/ui/front.ts) ----
          Closed while the game loads; half up once the town is built, the bazaar at sunset under it;
@@ -277,13 +284,15 @@
       </div>
     </div>
     <div id="start" hidden>
-      <div>
+      <div class="paper">
         <p class="title">Saturday, 5 Baje</p>
-        <h1><span class="for-mouse">Click to walk</span><span class="for-touch">Tap to walk</span></h1>
-        <p class="for-mouse">W A S D to move &middot; mouse to look &middot; Shift to walk faster</p>
-        <p class="for-mouse">Tab for Mummy's chit &middot; Esc to release the mouse &middot; M to mute the sound</p>
-        <p class="for-touch">left thumb to walk (pull it far out to walk faster) &middot; right thumb to look around</p>
-        <label class="for-touch look">look speed <input type="range" min="0.4" max="2.5" step="0.1" value="1" /></label>
+        <h1><span class="for-mouse">Click karo, aage chalo</span><span class="for-touch">Tap karo, aage chalo</span></h1>
+        <p class="for-mouse">W A S D: chalna &middot; mouse: idhar-udhar dekhna</p>
+        <p class="for-mouse">Shift: tez chalna &middot; Tab: Mummy ki chit aur naksha</p>
+        <p class="for-mouse">Esc: yahin rukna &middot; M: awaaz band</p>
+        <p class="for-touch">baayan angootha: chalna (door kheencho to tez)</p>
+        <p class="for-touch">daayan angootha: idhar-udhar dekhna</p>
+        <label class="for-touch look">dekhne ki speed <input type="range" min="0.4" max="2.5" step="0.1" value="1" /></label>
         <p><button class="over" type="button">naye sire se shuru karo</button></p>
       </div>
     </div>

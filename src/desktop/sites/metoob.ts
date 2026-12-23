@@ -1,6 +1,7 @@
 import type { Nav, Page } from "../apps/xplorer";
 import { addStyles } from "../css";
 import { photoUrl } from "../photos";
+import { cricketVideo } from "./cricketVideo";
 
 /**
  * MeToob (a look-alike of the video site), on dial-up: the video plays a few
@@ -14,8 +15,9 @@ import { photoUrl } from "../photos";
 const SITE = "www.metoob.com";
 
 /** The videos (made-up titles): name, length in seconds, the picture for its frame, views. */
-const VIDEOS: { title: string; length: number; picture: string; views: string }[] = [
-  { title: "INDIA WINS!!! T20 final last over (full)", length: 412, picture: "stadium", views: "2,104,332" },
+const VIDEOS: { title: string; length: number; picture: string; views: string; moving?: "cricket" }[] = [
+  // (this one really moves: sites/cricketVideo.ts draws it; the others are a still that drifts)
+  { title: "INDIA WINS!!! T20 final last over (full)", length: 412, picture: "stadium", views: "2,104,332", moving: "cricket" },
   { title: "Dhoom Dhaam 2 title song HQ", length: 262, picture: "friends", views: "894,110" },
   { title: "tuition sir so gaye lol", length: 48, picture: "school", views: "12,408" },
   { title: "diwali patakhe fail compilation", length: 187, picture: "diwali", views: "301,776" },
@@ -84,6 +86,9 @@ function watch(nav: Nav, k: number): Page | null {
   body.append(main);
 
   const img = main.querySelector("img")!;
+  // a video that moves is drawn on a little canvas in the still's place
+  const film = v.moving === "cricket" ? cricketVideo() : null;
+  if (film) img.replaceWith(film.canvas);
   const spin = main.querySelector<HTMLDivElement>(".spin")!;
   const got = main.querySelector<HTMLDivElement>(".got")!;
   const seen = main.querySelector<HTMLDivElement>(".seen")!;
@@ -100,8 +105,9 @@ function watch(nav: Nav, k: number): Page | null {
     got.style.width = `${arrived * 100}%`;
     seen.style.width = `${played * 100}%`;
     clock.textContent = `${time(played * v.length)} / ${time(v.length)}`;
-    // (the frame drifts a little while it plays, so it looks like a video)
-    img.style.transform = `scale(1.08) translateX(${Math.sin(played * v.length * 0.5) * 6}px)`;
+    // (a still drifts a little while it plays, so it looks like a video)
+    if (film) film.draw(played * v.length);
+    else img.style.transform = `scale(1.08) translateX(${Math.sin(played * v.length * 0.5) * 6}px)`;
   });
   return { title: `MeToob - ${v.title}`, body };
 }
@@ -129,6 +135,7 @@ const CSS = /* css */ `
 .mt-watch .player { position: relative; width: 400px; background: #000; }
 .mt-watch .frame { width: 400px; height: 280px; overflow: hidden; }
 .mt-watch .frame img { width: 100%; height: 100%; object-fit: cover; }
+.mt-watch .frame canvas { width: 100%; height: 100%; image-rendering: pixelated; }
 .mt-watch .spin { position: absolute; left: 0; right: 0; top: 120px; text-align: center; color: #fff; font-weight: bold;
   text-shadow: 0 0 4px #000; }
 .mt-watch .spin::before { content: ""; display: block; width: 24px; height: 24px; margin: 0 auto 6px; border-radius: 50%;

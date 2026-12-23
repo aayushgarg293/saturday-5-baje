@@ -16,7 +16,7 @@ export type Saved = {
   /** Mummy's chit: the lines done (core/errands.ts). */
   errands: string[];
   /** Your visit to the cafe, once it's over (logged off): its bill, whether it's paid, what was done on the computer. */
-  cafe: { visitMinutes: number; paid: boolean; tasks: string[] } | null;
+  cafe: { visitMinutes: number; paid: boolean; tasks: string[]; /** When you paid (an older save doesn't say). */ leftAt?: number | null } | null;
 };
 
 const KEY = "saturday-5-baje:save";

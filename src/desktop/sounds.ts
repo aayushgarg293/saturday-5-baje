@@ -11,18 +11,20 @@ import { filter, gain, noiseSource } from "../audio/synth";
  *   ding    a new message
  *   knock   a friend comes online (the messenger's "door")
  *   buzz    BUZZ!
+ *   key     a key of the cafe's worn keyboard, as you type
  *
  * They play on the cafe's `inside` bus, not placed in 3D: you're right in
  * front of the speakers.
  */
 
-type Sound = "chime" | "logoff" | "click" | "ding" | "knock" | "buzz";
+type Sound = "chime" | "logoff" | "click" | "ding" | "knock" | "buzz" | "key";
 
 export function desktopSounds(engine: AudioEngine) {
   const play = (sound: Sound) => {
     const ctx = engine.ctx;
     if (!ctx) return;
-    const out = gain(ctx, 0.6);
+    // (0.6 until the review of 23 Dec 2026: the computer was about 8 dB quieter than the street outside)
+    const out = gain(ctx, 1);
     // the speakers: small, no deep bass
     out.connect(filter(ctx, "highpass", 180)).connect(engine.bus("inside"));
     const t = ctx.currentTime + 0.01;
@@ -74,6 +76,18 @@ export function desktopSounds(engine: AudioEngine) {
           n.stop(at + 0.07);
         }
         break;
+      case "key": {
+        // a short clack: a burst of noise, each a little different, with a soft thud under it
+        const n = noiseSource(ctx, "white");
+        const g = gain(ctx, 0);
+        n.connect(filter(ctx, "bandpass", 1900 + Math.random() * 900, 1.2)).connect(g).connect(out);
+        g.gain.setValueAtTime(0.07 + Math.random() * 0.03, t);
+        g.gain.exponentialRampToValueAtTime(0.0005, t + 0.035);
+        n.start(t);
+        n.stop(t + 0.05);
+        note(150, t, 0.04, 0.05);
+        break;
+      }
       case "buzz": {
         // a rough, rattling buzz
         const o = ctx.createOscillator();

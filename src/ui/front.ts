@@ -52,13 +52,25 @@ export function frontReady(onClick: () => void) {
 }
 
 /**
- * A walk saved from before (core/save.ts): the shutter says you'll pick up where you were, with a small
+ * A walk saved from before (core/save.ts): a note stuck on the shutter says how far you'd got (`where`: the
+ * time it was, and how much of the chit was done), the shutter says you'll pick up from there, with a small
  * "start over" under it (`startOver`).
  */
-export function frontResuming(startOver: () => void) {
+export function frontResuming(startOver: () => void, where: { time: string; done: number; of: number }) {
   if (!front) return;
   const click = front.querySelector(".go .click");
   if (click) click.innerHTML = `<span class="for-mouse">Click karo</span><span class="for-touch">Tap karo</span>, wahin se chalo`;
+  const note = document.createElement("div");
+  note.className = "resume";
+  note.innerHTML = `<u>yahan tak aaye the:</u><span></span><span></span>`;
+  note.children[1].textContent = `shaam ke ${where.time} baje`;
+  note.children[2].textContent = where.done ? `chit ke ${where.of} mein se ${where.done} kaam ho gaye` : "chit abhi poori baaki hai";
+  Object.assign(note.style, {
+    display: "inline-flex", flexDirection: "column", margin: "0 auto 12px", padding: "6px 16px 8px", transform: "rotate(-2deg)",
+    background: "#ffef8a", color: "#2b2a4a", font: '15px/1.4 "Noteworthy", "Bradley Hand", "Segoe Print", "Comic Sans MS", cursive',
+    boxShadow: "2px 4px 8px rgba(0, 0, 0, 0.45)", textAlign: "left", textShadow: "none",
+  } satisfies Partial<CSSStyleDeclaration>);
+  front.querySelector(".go")?.prepend(note);
   const over = document.createElement("a");
   over.className = "over";
   over.href = "#";

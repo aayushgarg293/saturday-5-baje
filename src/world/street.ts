@@ -17,6 +17,7 @@ import { buildVacant } from "./buildings/vacant";
 import { buildTemple } from "./props/temple";
 import { Parts, ribbon } from "./kit";
 import { addRoadPatches } from "./roadPatches";
+import { addRoadWear } from "./roadWear";
 import { BAZAAR_SHOPS, BUS_STAND_SHOPS, CHOWK_SHOPS, COURT_SHOPS, HOME_SHOPS, SCHOOL_SHOPS } from "./names";
 import { type Chowk, buildChowk } from "./places/chowk";
 import { buildBusStand } from "./places/busStand";
@@ -609,6 +610,7 @@ function buildGround(): THREE.Mesh {
   // road, 1 cm up so it doesn't flicker against the ground ("z-fighting")
   parts.add(ribbon(along(-ROAD_WIDTH / 2), along(ROAD_WIDTH / 2), steps, 0.01), 0, 0, 0, PAL.asphalt);
   addRoadPatches(parts); // (the mended patches on it: world/roadPatches.ts)
+  addRoadWear(parts); // (dust along its edges, a wet patch or two: world/roadWear.ts)
   for (const side of [-1, 1]) {
     // ribbon(left edge, right edge): keep the edges in that order on both sides
     const inner = along(side * DRAIN.inner), outer = along(side * DRAIN.outer);
